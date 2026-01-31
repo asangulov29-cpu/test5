@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Men Store — Полный магазин</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Montserrat,sans-serif;background:#f4f4f4}
+
+header{
+  background:#111;color:#fff;padding:25px;text-align:center
+}
+header input, header select{
+  padding:10px;border-radius:8px;border:none;margin:10px
+}
+
+.cart-btn{
+  position:fixed;top:20px;right:20px;
+  background:#0a9f2e;color:#fff;
+  padding:12px 18px;border-radius:8px;
+  cursor:pointer;z-index:1000
+}
+
+.section{
+  max-width:1300px;margin:40px auto;padding:0 20px
+}
+.section h2{
+  margin-bottom:20px;
+  border-left:5px solid #111;
+  padding-left:15px
+}
+
+.products{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+  gap:25px
+}
+
+.card{
+  background:#fff;border-radius:14px;
+  overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,.08)
+}
+.card img{width:100%;height:300px;object-fit:cover}
+.card-body{padding:15px}
+.price{color:#0a9f2e;font-weight:700}
+.btn{
+  margin-top:10px;padding:12px;
+  background:#111;color:#fff;
+  border-radius:8px;text-align:center;
+  cursor:pointer
+}
+
+/* CART */
+.cart{
+  position:fixed;top:0;right:-100%;
+  width:380px;height:100%;
+  background:#fff;padding:20px;
+  box-shadow:-10px 0 30px rgba(0,0,0,.2);
+  transition:.4s;z-index:1001;
+  overflow:auto
+}
+.cart.active{right:0}
+.cart-item{
+  display:flex;justify-content:space-between;
+  border-bottom:1px solid #eee;padding:10px 0
+}
+.cart-item button{
+  background:red;color:#fff;border:none;
+  padding:5px 8px;border-radius:6px;cursor:pointer
+}
+.total{font-weight:700;margin-top:10px}
+
+/* MODAL */
+.modal{
+  position:fixed;inset:0;
+  background:rgba(0,0,0,.6);
+  display:none;justify-content:center;
+  align-items:center;z-index:1002
+}
+.modal-content{
+  background:#fff;padding:20px;
+  width:400px;border-radius:12px
+}
+.size{
+  display:inline-block;padding:8px 14px;
+  border:1px solid #111;border-radius:6px;
+  margin:5px;cursor:pointer
+}
+.size.active{background:#111;color:#fff}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>MEN STORE</h1>
+<p>Вся мужская одежда</p>
+<input id="search" placeholder="Поиск..." onkeyup="searchProducts()">
+<select onchange="filterPrice(this.value)">
+  <option value="all">Все цены</option>
+  <option value="30">До $30</option>
+  <option value="50">До $50</option>
+  <option value="100">До $100</option>
+</select>
+</header>
+
+<div class="cart-btn" onclick="toggleCart()">🛒 Корзина</div>
+
+<div class="cart" id="cart">
+<h2>Корзина</h2>
+<div id="cartItems"></div>
+<div class="total">Итого: $<span id="total">0</span></div>
+<div class="btn" onclick="openCheckout()">Оформить заказ</div>
+</div>
+
+<!-- КАТАЛОГ -->
+<div class="section">
+<h2>Все товары</h2>
+<div class="products" id="products"></div>
+</div>
+
+<!-- MODAL PRODUCT -->
+<div class="modal" id="productModal">
+<div class="modal-content">
+<h3 id="productTitle"></h3>
+<div id="sizes"></div>
+<p>Цена: $<span id="productPrice"></span></p>
+<div class="btn" onclick="addToCart()">Добавить</div>
+<div class="btn" style="background:#aaa" onclick="closeProduct()">Закрыть</div>
+</div>
+</div>
+
+<!-- CHECKOUT -->
+<div class="modal" id="checkout">
+<div class="modal-content">
+<h3>Оформление заказа</h3>
+<input placeholder="Имя" style="width:100%;padding:10px;margin:5px">
+<input placeholder="Телефон" style="width:100%;padding:10px;margin:5px">
+<input placeholder="Адрес" style="width:100%;padding:10px;margin:5px">
+<p><b>Сумма: $<span id="checkoutTotal"></span></b></p>
+<div class="btn" onclick="submitOrder()">Подтвердить</div>
+<div class="btn" style="background:#aaa" onclick="closeCheckout()">Закрыть</div>
+</div>
+</div>
+
+<script>
+const productsData=[
+{name:"Рубашка Casual",price:29.99,img:"https://images.unsplash.com/photo-1603252109303-2751441dd157"},
+{name:"Рубашка Formal",price:49.50,img:"https://images.unsplash.com/photo-1593032465171-8a8b1f7e0c59"},
+{name:"Футболка Basic",price:19.99,img:"https://images.unsplash.com/photo-1521572163474-6864f9cf17ab"},
+{name:"Джинсы Slim",price:44.99,img:"https://images.unsplash.com/photo-1514996937319-344454492b37"},
+{name:"Куртка Winter",price:99.99,img:"https://images.unsplash.com/photo-1551028719-00167b16eac5"},
+{name:"Спортивный костюм",price:69.99,img:"https://images.unsplash.com/photo-1556905055-8f358a7a47b2"},
+{name:"Худи Sport",price:49.99,img:"https://images.unsplash.com/photo-1520975916090-3105956dac38"}
+];
+
+const sizes=["S","M","L","XL"];
+let cart=JSON.parse(localStorage.getItem("cart"))||[];
+let current={};
+
+const products=document.getElementById("products");
+
+productsData.forEach(p=>{
+products.innerHTML+=`
+<div class="card">
+<img src="${p.img}">
+<div class="card-body">
+<h4>${p.name}</h4>
+<div class="price">$${p.price}</div>
+<div class="btn" onclick="openProduct('${p.name}',${p.price})">Купить</div>
+</div></div>`;
+});
+
+function openProduct(name,price){
+current={name,price,size:null};
+document.getElementById("productTitle").innerText=name;
+document.getElementById("productPrice").innerText=price;
+const s=document.getElementById("sizes");s.innerHTML="";
+sizes.forEach(sz=>{
+s.innerHTML+=`<span class="size" onclick="selectSize('${sz}')">${sz}</span>`;
+});
+document.getElementById("productModal").style.display="flex";
+}
+
+function selectSize(sz){
+current.size=sz;
+document.querySelectorAll(".size").forEach(b=>b.classList.remove("active"));
+event.target.classList.add("active");
+}
+
+function addToCart(){
+if(!current.size){alert("Выберите размер");return;}
+cart.push(current);
+localStorage.setItem("cart",JSON.stringify(cart));
+renderCart();closeProduct();toggleCart();
+}
+
+function renderCart(){
+let t=0;const items=document.getElementById("cartItems");
+items.innerHTML="";
+cart.forEach((i,idx)=>{
+t+=i.price;
+items.innerHTML+=`
+<div class="cart-item">
+${i.name} (${i.size}) $${i.price}
+<button onclick="removeItem(${idx})">✖</button>
+</div>`;
+});
+document.getElementById("total").innerText=t.toFixed(2);
+}
+
+function removeItem(i){
+cart.splice(i,1);
+localStorage.setItem("cart",JSON.stringify(cart));
+renderCart();
+}
+
+function toggleCart(){document.getElementById("cart").classList.toggle("active")}
+function closeProduct(){document.getElementById("productModal").style.display="none"}
+
+function searchProducts(){
+let q=document.getElementById("search").value.toLowerCase();
+document.querySelectorAll(".card").forEach(c=>{
+c.style.display=c.innerText.toLowerCase().includes(q)?"block":"none";
+});
+}
+
+function filterPrice(max){
+document.querySelectorAll(".card").forEach(c=>{
+let p=Number(c.querySelector(".price").innerText.replace("$",""));
+c.style.display=(max==="all"||p<=max)?"block":"none";
+});
+}
+
+function openCheckout(){
+document.getElementById("checkoutTotal").innerText=document.getElementById("total").innerText;
+document.getElementById("checkout").style.display="flex";
+}
+function closeCheckout(){document.getElementById("checkout").style.display="none"}
+function submitOrder(){
+alert("Заказ оформлен ✅");
+cart=[];localStorage.removeItem("cart");
+renderCart();closeCheckout();toggleCart();
+}
+
+renderCart();
+</script>
+
+</body>
+</html>
